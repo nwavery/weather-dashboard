@@ -14,6 +14,7 @@
 // with fetchRadarFrame, download the PNG, decode the 3x3 patch itself, and get
 // the same reading the card gets. Only sampleTile needs a canvas.
 
+import { decodeEcho, nowcast, NOWCAST } from './nowcast.js';
 import { baseOf, cacheFor, checkDeadline, alreadyAborted, ttlMap, initFor, headerTimeout, withDeadline } from './fetchTimeout.js';
 
 const MAPS_TTL_MS = 4 * 60 * 1000; // the frame list refreshes ~every 10 min
@@ -62,16 +63,14 @@ export function summarizeEcho(data) {
   return { precip: true, intensity, strong };
 }
 
-// Latest radar frame { host, path, time } from the public maps index, cached,
-// or null on any failure, timeouts included. Optional { baseUrl, headers,
-// fetch, cache, signal, timeoutMs } (see fetchTimeout.js); baseUrl replaces
-// https://api.rainviewer.com.
-export async function fetchRadarFrame(opts) {
+// The public maps index, read through `pick` and cached under `key`, or null
+// on any failure, timeouts included.
+async function fetchMaps(opts, key, pick) {
   checkDeadline(opts);
   if (alreadyAborted(opts)) return null;
   const base = baseOf(opts, RAINVIEWER_BASE);
   const cache = cacheFor(opts, { shared: mapsCache, name: 'radar', base, ttlMs: MAPS_TTL_MS });
-  const hit = cache.get('frame');
+  const hit = cache.get(key);
   if (hit !== undefined) return hit;
   // Its own abort rather than fetchWithTimeout's, because this one also
   // bounds reading the body: 8 s, or the caller's timeoutMs instead. A
@@ -91,16 +90,31 @@ export async function fetchRadarFrame(opts) {
     // Raced, so a custom fetch or a body that ignores the signal still ends.
     const res = await Promise.race([fetchImpl(`${base}/public/weather-maps.json`, { ...init, signal: ctrl.signal }), aborted]);
     const meta = await Promise.race([res.json(), aborted]);
-    const past = meta?.radar?.past || [];
-    const frame = past[past.length - 1];
-    const data = frame && meta.host ? { host: meta.host, path: frame.path, time: frame.time } : null;
-    return cache.set('frame', data);
+    return cache.set(key, pick(meta));
   } catch {
     return null;
   } finally {
     clearTimeout(timer);
     outer?.removeEventListener('abort', fromCaller);
   }
+}
+
+const framesOf = (meta) =>
+  meta?.host ? (meta.radar?.past || []).map((f) => ({ host: meta.host, path: f.path, time: f.time })) : [];
+
+// Latest radar frame { host, path, time } from the public maps index, cached,
+// or null on any failure, timeouts included. Optional { baseUrl, headers,
+// fetch, cache, signal, timeoutMs } (see fetchTimeout.js); baseUrl replaces
+// https://api.rainviewer.com.
+export function fetchRadarFrame(opts) {
+  return fetchMaps(opts, 'frame', (meta) => framesOf(meta).at(-1) ?? null);
+}
+
+// Every past frame the index lists, oldest first (about two hours at 10 min
+// steps), or null on any failure. Same options as fetchRadarFrame, and cached
+// beside it.
+export function fetchRadarFrames(opts) {
+  return fetchMaps(opts, 'frames', framesOf);
 }
 
 // Web-Mercator (slippy-map) tile { z, x, y } holding a coordinate, and the
@@ -134,6 +148,31 @@ export function echoPatchOrigin(px, py, width = TILE_PX, height = TILE_PX) {
     x0: Math.max(0, Math.min(width - 3, px - 1)),
     y0: Math.max(0, Math.min(height - 3, py - 1))
   };
+}
+
+// The tiles that make up a `size`-pixel square window centred on a coordinate,
+// each with where its top-left corner goes in the window: [{ z, x, y, left,
+// top }]. Up to four for a window no larger than a tile. Columns wrap at the
+// antimeridian; rows off the top or bottom of the map are left out, so that
+// part of the window stays empty.
+export function radarWindowTiles(latitude, longitude, size = TILE_PX, z = RADAR_Z) {
+  const t = radarTile(latitude, longitude, z);
+  const n = 2 ** z;
+  const gx0 = t.x * TILE_PX + t.px - (size >> 1);
+  const gy0 = t.y * TILE_PX + t.py - (size >> 1);
+  const tiles = [];
+  for (let ty = Math.floor(gy0 / TILE_PX); ty * TILE_PX < gy0 + size; ty++) {
+    if (ty < 0 || ty >= n) continue;
+    for (let tx = Math.floor(gx0 / TILE_PX); tx * TILE_PX < gx0 + size; tx++) {
+      tiles.push({ z, x: ((tx % n) + n) % n, y: ty, left: tx * TILE_PX - gx0, top: ty * TILE_PX - gy0 });
+    }
+  }
+  return tiles;
+}
+
+// Ground distance one tile pixel covers at a latitude, in km.
+export function radarKmPerPixel(latitude, z = RADAR_Z) {
+  return (40075.017 * Math.cos((Math.max(-85, Math.min(85, latitude)) * Math.PI) / 180)) / (TILE_PX * 2 ** z);
 }
 
 // The `radar` value effectiveConditionCode reads: { precip, intensity, strong,
@@ -210,6 +249,107 @@ export async function fetchRadar(location, opts) {
       const data = await sampleTile(radarTileUrl(frame, tile), tile.px, tile.py, signal, headerTimeout(opts, 8000));
       if (!data) return null;
       return radarReading(data, frame);
+    });
+  } catch {
+    return null; // timed out or aborted
+  }
+}
+
+const NOWCAST_PX = 256; // window side: about 125 km each way at mid-latitudes
+const NOWCAST_GAP_S = 20 * 60; // the two frames compared are this far apart
+
+// One tile image, loaded for canvas use, or null on any failure. Gives up
+// after `ms` (null for no timer) or when `signal` aborts, and stops the load.
+function loadTile(url, signal, ms) {
+  return new Promise((resolve) => {
+    if (signal?.aborted) return resolve(null);
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    let settled = false;
+    let timer = null;
+    const done = (v) => {
+      if (settled) return;
+      settled = true;
+      if (timer !== null) clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      if (v === null) img.src = '';
+      resolve(v);
+    };
+    const onAbort = () => done(null);
+    signal?.addEventListener('abort', onAbort, { once: true });
+    if (ms != null) timer = setTimeout(() => done(null), ms);
+    img.onload = () => done(img);
+    img.onerror = () => done(null);
+    img.src = url;
+  });
+}
+
+// The RGBA pixels of a NOWCAST_PX window centred on a point in one frame, or
+// null if any tile of it fails: a missing tile would read as clear sky.
+async function radarWindow(frame, latitude, longitude, signal, ms) {
+  const tiles = radarWindowTiles(latitude, longitude, NOWCAST_PX);
+  const imgs = await Promise.all(tiles.map((t) => loadTile(radarTileUrl(frame, t), signal, ms)));
+  if (imgs.some((img) => !img)) return null;
+  try {
+    const cv = document.createElement('canvas');
+    cv.width = NOWCAST_PX;
+    cv.height = NOWCAST_PX;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    tiles.forEach((t, i) => ctx.drawImage(imgs[i], t.left, t.top));
+    return ctx.getImageData(0, 0, NOWCAST_PX, NOWCAST_PX).data;
+  } catch {
+    return null; // tainted canvas, etc.
+  }
+}
+
+// The earlier frame to measure motion against: 20 minutes before the latest,
+// or the nearest to that between 10 and 30 minutes back. Null if there is none.
+export function nowcastFramePair(frames) {
+  const curr = frames?.at?.(-1);
+  if (!curr) return null;
+  let prev = null;
+  for (const f of frames) {
+    const gap = curr.time - f.time;
+    if (gap < 600 || gap > 1800) continue;
+    if (!prev || Math.abs(gap - NOWCAST_GAP_S) < Math.abs(curr.time - prev.time - NOWCAST_GAP_S)) prev = f;
+  }
+  return prev ? { prev, curr } : null;
+}
+
+// Radar nowcast for a location: is rain on radar heading here, and when? See
+// nowcast.js for the reading; this adds `observedAt`, the later frame's time,
+// which `leadMin` counts from. Null when radar is unavailable or the motion
+// can't be told. Browser-only like fetchRadar, with the same options.
+//
+// Most refreshes cost four tile images, and those are the browser's cached
+// copies of what the last refresh loaded. The earlier frame is only fetched
+// when the latest one has echo worth tracking.
+export async function fetchNowcast(location, opts) {
+  checkDeadline(opts);
+  const { latitude, longitude } = location;
+  if (typeof latitude !== 'number' || typeof longitude !== 'number') return null;
+  if (typeof document === 'undefined' || typeof Image === 'undefined') return null;
+  if (alreadyAborted(opts)) return null;
+  try {
+    return await withDeadline(opts, async (signal) => {
+      const pair = nowcastFramePair(await fetchRadarFrames(signal ? { ...opts, signal } : opts));
+      if (!pair) return null;
+      const ms = headerTimeout(opts, 8000);
+      const observedAt = new Date(pair.curr.time * 1000).toISOString();
+      const currPx = await radarWindow(pair.curr, latitude, longitude, signal, ms);
+      if (!currPx) return null;
+      const curr = decodeEcho(currPx);
+      if (!curr.dbz.some((v) => v >= NOWCAST.minDbz)) return { arriving: false, observedAt };
+      const prevPx = await radarWindow(pair.prev, latitude, longitude, signal, ms);
+      if (!prevPx) return null;
+      const reading = nowcast({
+        prev: decodeEcho(prevPx),
+        curr,
+        size: NOWCAST_PX,
+        gapMin: (pair.curr.time - pair.prev.time) / 60,
+        kmPerPixel: radarKmPerPixel(latitude)
+      });
+      return reading && { ...reading, observedAt };
     });
   } catch {
     return null; // timed out or aborted

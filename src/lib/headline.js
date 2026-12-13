@@ -9,6 +9,10 @@ import { feelsLike } from './feelsLike.js';
 // Precedence (most attention-worthy first):
 //   Smoky haze > Blowing dust > incoming precip (on the way→imminent) >
 //   Scorching/Frigid > Windy > dew-point comfort (Bone-dry → Miserable)
+//
+// Incoming precip has two sources. The forecast model sees three hours ahead
+// but runs behind the sky; the radar nowcast (lib/nowcast.js) sees only an
+// hour, but sees what is really out there. Whichever says sooner speaks.
 
 const WINDY_MPH = 20;
 const GUSTY_MPH = 35;
@@ -149,6 +153,41 @@ function upcomingPrecip(minutely, hourly, timeZone) {
   return { kind, leadMin, maxMm, maxProb };
 }
 
+const NOWCAST_MAX_AGE_MIN = 30; // a radar frame older than this no longer says where the rain is
+const NOWCAST_OVERDUE_MIN = 15; // drop a nowcast this long after it said rain would be here
+const SNOW_MAX_F = 34; // radar echo at or under this is snow, as in radarToCode
+
+// The radar nowcast as it stands at `nowMs`: { kind, leadMin, distanceKm, from }
+// or null when it has nothing arriving, is too old to act on, or its rain is
+// overdue. A nowcast counts its lead from the radar frame, which is usually
+// 5-15 minutes old by the time the card reads it, so the lead is shortened by
+// the frame's age. Overdue means the rain should have been here a while ago
+// and the sky is still benign: it missed, or dried up on the way.
+export function radarArrival(nowcast, nowMs, tempF) {
+  if (!nowcast?.arriving || typeof nowcast.leadMin !== 'number' || !nowcast.observedAt) return null;
+  const ageMin = (nowMs - new Date(nowcast.observedAt).getTime()) / 60000;
+  if (!(ageMin >= -5 && ageMin <= NOWCAST_MAX_AGE_MIN)) return null;
+  const left = nowcast.leadMin - Math.max(0, ageMin);
+  if (left < -NOWCAST_OVERDUE_MIN) return null;
+  const snow = nowcast.kind === 'snow' || (typeof tempF === 'number' && tempF <= SNOW_MAX_F);
+  return {
+    kind: snow ? 'snow' : 'rain',
+    leadMin: Math.max(0, Math.round(left)),
+    distanceKm: nowcast.distanceKm,
+    from: nowcast.from ?? null
+  };
+}
+
+// "On radar 12 mi to the west, about 25 min out".
+function radarDetail(arrival, units) {
+  const metric = units === 'metric';
+  const d = typeof arrival.distanceKm === 'number' ? Math.max(1, Math.round(metric ? arrival.distanceKm : arrival.distanceKm / 1.609344)) : null;
+  const where = d === null ? '' : ` ${d} ${metric ? 'km' : 'mi'}${arrival.from ? ` to the ${arrival.from}` : ' away'}`;
+  const m = arrival.leadMin;
+  const when = m < 5 ? 'minutes out' : `about ${Math.round(m / 5) * 5} min out`;
+  return `On radar${where}, ${when}`;
+}
+
 // Tiered heads-up wording by lead time — an escalating gradient as it closes in:
 // on the way (~3 h) → approaching (~2 h) → incoming (~1 h) → imminent (<30 min).
 function leadLabel(kind, leadMin) {
@@ -161,7 +200,9 @@ function leadLabel(kind, leadMin) {
 
 // Returns { label, effect } or null. `effect` is a WorldEffects kind (or null);
 // the card only renders it when the base animation isn't a precipitation scene.
-export function headlineFlavor({ current, air, hourly, minutely, timeZone, effCode }) {
+// `nowcast` is fetchNowcast's result (optional), read against `nowMs` (epoch
+// ms, default the system clock); `units` picks miles or km for its tooltip.
+export function headlineFlavor({ current, air, hourly, minutely, timeZone, effCode, nowcast, nowMs = Date.now(), units }) {
   if (!current) return null;
   const wind = current.wind_speed_10m ?? 0;
   const gusts = current.wind_gusts_10m ?? 0;
@@ -186,6 +227,13 @@ export function headlineFlavor({ current, air, hourly, minutely, timeZone, effCo
   // imminent), with the precise lead time + amount in the tooltip.
   if (typeof code === 'number' && code <= 3 && precip === 0) {
     const up = upcomingPrecip(minutely, hourly, timeZone);
+    // Radar speaks when it says sooner than the model, or the model says
+    // nothing. If the model already expects a storm, keep calling it one.
+    const near = radarArrival(nowcast, nowMs, current.temperature_2m);
+    if (near && (!up || near.leadMin < up.leadMin)) {
+      const kind = up?.kind === 'thunder' ? 'thunder' : near.kind;
+      return { label: leadLabel(kind, near.leadMin), effect: null, detail: radarDetail(near, units) };
+    }
     if (up) {
       const m = up.leadMin;
       const when = m < 60 ? `in ~${Math.max(5, Math.round(m / 5) * 5)} min` : `in ~${Math.round(m / 60)} h`;

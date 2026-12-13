@@ -150,7 +150,10 @@ export function WeatherCard({ location, now, status, onRename, onLocate, rotatin
         hourly: wx.weather?.hourly,
         minutely: wx.weather?.minutely_15,
         timeZone: location.timeZone,
-        effCode
+        effCode,
+        nowcast: wx.nowcast,
+        nowMs,
+        units
       });
   const flavorEffect =
     flavor?.effect && !['rain', 'snow', 'thunder'].includes(animation || '') ? flavor.effect : null;
