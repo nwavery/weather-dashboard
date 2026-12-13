@@ -284,7 +284,7 @@ function forecast(onsetMin) {
 const flavor = (opts) => headlineFlavor({ current: { ...benign }, air: { us_aqi: 25 }, hourly: {}, timeZone: TZ, effCode: 1, nowMs: NOW, ...opts });
 
 test('radar raises the heads-up when the forecast is still dry', () => {
-  assert.equal(flavor({}).label, 'Quite dry');
+  assert.equal(flavor({}).label, 'Fresh');
   assert.deepEqual(flavor({ nowcast: arriving() }), {
     label: 'Rain imminent',
     effect: null,
@@ -309,14 +309,14 @@ test('the forecast keeps the heads-up when it says sooner than radar', () => {
 
 test('a nowcast with nothing arriving leaves the headline as it was', () => {
   for (const nc of [null, undefined, { arriving: false, observedAt: frameAt(5) }, { overhead: true, observedAt: frameAt(5) }, arriving({ observedAt: frameAt(45) })]) {
-    assert.equal(flavor({ nowcast: nc }).label, 'Quite dry');
+    assert.equal(flavor({ nowcast: nc }).label, 'Fresh');
     assert.equal(flavor({ minutely: forecast(120), nowcast: nc }).label, 'Rain approaching');
   }
 });
 
 test('radar does not announce rain that is already showing', () => {
   const f = headlineFlavor({ current: { ...benign, weather_code: 61, precipitation: 1 }, air: null, hourly: {}, timeZone: TZ, effCode: 61, nowMs: NOW, nowcast: arriving() });
-  assert.equal(f, null); // and no "dry" word while it rains
+  assert.equal(f.label, 'Fresh');
 });
 
 test('the radar heads-up takes the snow and storm words, and the card\'s units', () => {

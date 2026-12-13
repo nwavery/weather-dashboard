@@ -43,40 +43,40 @@ const TRACE_MIN_PROB = 30; // …but a mere trace (< BREWING_MM) of rain/drizzle
 //                            at 1-2% chance; "Rain imminent" on one of those is a false alarm.
 const LOOKAHEAD_MIN = 180; // look this far ahead (minutes) for incoming precip
 const POSSIBLE_PROB = 40; // % chance in the look-ahead that earns a soft "Rain possible"
-const COLD_F = 50; // below this air temperature the comfort word comes from humidity
+const HUMID_DEW_F = 50; // at or above this dew point the comfort word comes from dew point
 const SNOW_MAX_F = 34; // precip at or under this is snow, as in radarToCode
+const KIND_WINDOW_MIN = 60; // an event's kind is judged over this long from its onset
 
 const THUNDER_CODES = new Set([95, 96, 99]);
 const SNOW_CODES = new Set([71, 73, 75, 77, 85, 86]);
 const RAIN_CODES = new Set([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82]);
+const FREEZING_CODES = new Set([56, 57, 66, 67]); // freezing drizzle and rain
 
-// The full dew-point comfort scale (°F): how the air actually feels, from
-// bone-dry to miserable. This is the lowest-precedence flavor — it fills the
-// headline whenever nothing more urgent (wind, smoke, temperature extremes…)
-// claims it, so real cards always carry a comfort word. `detail` surfaces as a
-// hover tooltip on the headline.
-const DRY_LABELS = new Set(['Quite dry', 'Severely dry', 'Bone-dry']);
+// The comfort word: the lowest-precedence flavor, filling the headline when
+// nothing more notable claims it. `detail` surfaces as a hover tooltip.
+//
+// Once the dew point is high enough to be what you feel (50°F and up), the
+// dew-point scale names it, Ideal comfort → Miserable. Below that, dew point
+// says "dry" on nearly every cool-season day, so relative humidity judges the
+// air instead, worded for the temperature.
+const DRY_LABELS = new Set(['Quite dry', 'Bone-dry']);
 const DEW_SCALE = [
   { min: 76, label: 'Miserable', detail: 'dangerously saturated; high risk of heat exhaustion' },
   { min: 70, label: 'Oppressive', detail: 'thick, tropical, and exhausting' },
   { min: 65, label: 'Sticky', detail: 'uncomfortable and heavy; AC territory' },
   { min: 60, label: 'Muggy', detail: 'sticky and damp; sweat is slow to evaporate' },
   { min: 55, label: 'Noticeable humidity', detail: 'a hint of moisture, still very acceptable' },
-  { min: 50, label: 'Ideal comfort', detail: 'the sweet spot — effortless and light' },
-  { min: 40, label: 'Quite dry', detail: 'pleasant and fresh; great for being active' },
-  { min: 30, label: 'Severely dry', detail: 'very crisp; skin starts to feel dry' },
-  { min: -Infinity, label: 'Bone-dry', detail: 'harshly dry; chapped lips and static shocks' }
+  { min: HUMID_DEW_F, label: 'Ideal comfort', detail: 'the sweet spot — effortless and light' }
 ];
 
-// Cold-air scale by relative humidity (%). Winter dew points sit in the teens
-// and twenties on ordinary days, so only humidity separates a raw, damp day
-// from a genuinely dry one.
-const COLD_SCALE = [
-  { min: 85, label: 'Raw', detail: 'cold and damp; the chill cuts through layers' },
-  { min: 40, label: 'Crisp', detail: 'cold, clean air' },
-  { min: 25, label: 'Quite dry', detail: 'dry winter air; skin and lips feel it' },
-  { min: -Infinity, label: 'Bone-dry', detail: 'harshly dry; static shocks, and fire weather if it is windy' }
-];
+// Relative humidity (%) bands for drier air. At Wiley Post (near Rohan) last
+// winter, under 30% held 13% of daytime hours and under 18% about 1%.
+function humidityBand(rh, temp) {
+  if (rh >= 85) return temp < 50 ? { label: 'Raw', detail: 'cold and damp; the chill cuts through layers' } : { label: 'Damp', detail: 'mild but damp' };
+  if (rh >= 30) return temp < 60 ? { label: 'Crisp', detail: 'cool, clean air' } : { label: 'Fresh', detail: 'pleasant and fresh; great for being active' };
+  if (rh >= 18) return { label: 'Quite dry', detail: 'dry air; skin and lips feel it' };
+  return { label: 'Bone-dry', detail: 'harshly dry; static shocks, and fire weather if it is windy' };
+}
 
 const num = (v) => typeof v === 'number' && !Number.isNaN(v);
 
@@ -84,16 +84,16 @@ const num = (v) => typeof v === 'number' && !Number.isNaN(v);
 const deg = (f, units) => `${Math.round(units === 'metric' ? ((f - 32) * 5) / 9 : f)}°`;
 const degDiff = (f, units) => `${Math.round(units === 'metric' ? (f * 5) / 9 : f)}°`;
 
-// The comfort word for the season. `damp` is true while precip is falling or
-// likely soon: then no word calls the air dry.
+// The comfort word. `damp` is true while precip or fog is falling or
+// forming: then no word calls the air dry.
 function comfortWord({ temp, rh, dew, damp, units }) {
   let out = null;
-  if (num(temp) && temp < COLD_F && num(rh)) {
-    const band = COLD_SCALE.find((b) => rh >= b.min);
-    out = { label: band.label, effect: null, detail: `Humidity ${Math.round(rh)}% at ${deg(temp, units)} — ${band.detail}` };
-  } else if (num(dew)) {
+  if (num(dew) && dew >= HUMID_DEW_F) {
     const band = DEW_SCALE.find((b) => dew >= b.min);
     out = { label: band.label, effect: null, detail: `Dew point ${deg(dew, units)} — ${band.detail}` };
+  } else if (num(temp) && num(rh)) {
+    const band = humidityBand(rh, temp);
+    out = { label: band.label, effect: null, detail: `Humidity ${Math.round(rh)}% at ${deg(temp, units)} — ${band.detail}` };
   }
   if (out && damp && DRY_LABELS.has(out.label)) return null;
   return out;
@@ -116,7 +116,9 @@ function upcomingProb(hourly, now) {
   let max = 0;
   for (let i = 0; i < hourly.time.length; i++) {
     const min = (new Date(hourly.time[i]) - now) / 60000;
-    if (min <= -60 || min > LOOKAHEAD_MIN) continue;
+    // An entry is labelled by its END, so one at or before now covers an hour
+    // that is over: a shower that has passed no longer counts.
+    if (min <= 0 || min > LOOKAHEAD_MIN) continue;
     const p = hourly.precipitation_probability[i];
     if (typeof p === 'number' && p > max) max = p;
   }
@@ -162,6 +164,7 @@ function upcomingPrecip(minutely, hourly, timeZone, tempF) {
   let snowSlots = 0;
   let rainSlots = 0;
   let thunder = false;
+  let onset = null; // minutes to the first wet slot, unrounded
   for (let i = 0; i < times.length; i++) {
     const min = (new Date(times[i]) - now) / 60000;
     if (min <= -slot) continue; // slot already fully past
@@ -184,16 +187,21 @@ function upcomingPrecip(minutely, hourly, timeZone, tempF) {
       const p = slotProb(hourly, times[i]);
       if (p !== null && p < TRACE_MIN_PROB) wet = false;
     }
-    if (wet) {
-      if (leadMin === null) leadMin = Math.max(0, Math.round(min));
+    if (wet && onset === null) {
+      onset = min;
+      leadMin = Math.max(0, Math.round(min));
+    }
+    // The kind comes from the first hour after onset, the hour the lead-time
+    // wording speaks for.
+    if (wet && min - onset < KIND_WINDOW_MIN) {
       if (isThunder) thunder = true;
       else if (isSnow) snowSlots++;
       else rainSlots++;
     }
   }
   const maxProb = upcomingProb(hourly, now);
-  // Name the event after most of it, not its first slot: rain changing to snow
-  // is a snow event. Any thunder makes it a storm.
+  // Name the event after most of its first hour, not its first slot: rain
+  // changing to snow within the hour is snow. Thunder in that hour is a storm.
   if (leadMin !== null) kind = thunder ? 'thunder' : snowSlots > rainSlots ? 'snow' : 'rain';
   if (kind === null) {
     // No amount or code landed in a slot: only the odds speak.
@@ -288,6 +296,7 @@ function notableCandidates({ current, hourly, timeZone, feels, units, benignSky 
   const wind = current.wind_speed_10m ?? 0;
   const gusts = current.wind_gusts_10m ?? 0;
   const now = zoneNow(timeZone);
+  const speed = (v) => (units === 'metric' ? `${Math.round(v * 1.609344)} km/h` : `${Math.round(v)} mph`);
   if (num(temp)) {
     // Temperature swing: the biggest move from now over the next few hours.
     let lo = null;
@@ -312,7 +321,7 @@ function notableCandidates({ current, hourly, timeZone, feels, units, benignSky 
     // Saturated, still air under a sky that isn't already fog or precip.
     const dew = current.dew_point_2m;
     if (benignSky && num(dew) && temp - dew <= FOG_SPREAD_F && wind <= FOG_WIND_MPH) {
-      out.push({ score: 1, label: 'Fog possible', detail: `Air within ${degDiff(Math.max(0, temp - dew), units)} of its dew point, wind ${Math.round(wind)} mph` });
+      out.push({ score: 1, label: 'Fog possible', detail: `Air within ${degDiff(Math.max(0, temp - dew), units)} of its dew point, wind ${speed(wind)}` });
     }
   }
   // The sky about to change: overcast clearing, or open sky clouding over.
@@ -330,8 +339,7 @@ function notableCandidates({ current, hourly, timeZone, feels, units, benignSky 
   }
   // Wind last: on a tie, a more specific word wins.
   if (wind >= WINDY_MPH || gusts >= GUSTY_MPH) {
-    const mph = (v) => (units === 'metric' ? `${Math.round(v * 1.609344)} km/h` : `${Math.round(v)} mph`);
-    out.push({ score: Math.max(wind / WINDY_MPH, gusts / GUSTY_MPH), label: 'Windy', effect: 'leaves', detail: `Wind ${mph(wind)}, gusts ${mph(gusts)}` });
+    out.push({ score: Math.max(wind / WINDY_MPH, gusts / GUSTY_MPH), label: 'Windy', effect: 'leaves', detail: `Wind ${speed(wind)}, gusts ${speed(gusts)}` });
   }
   return out;
 }
@@ -366,10 +374,12 @@ export function headlineFlavor({ current, air, hourly, minutely, timeZone, effCo
   if (wind >= DUST_WIND_MPH && typeof rh === 'number' && rh <= DUST_MAX_RH && precip === 0) {
     return { label: 'Blowing dust', effect: 'sand' };
   }
-  // Rain or drizzle at or below freezing glazes whatever it lands on.
+  // Freezing rain or drizzle glazes whatever it lands on. Its own codes mean
+  // the model or station already sees it freezing, often with the air at
+  // 33-34°F; any other rain at or below 32°F does too.
   const t = current.temperature_2m;
-  if (typeof code === 'number' && RAIN_CODES.has(code) && num(t) && t <= 32) {
-    return { label: 'Icy', effect: null, detail: `At ${deg(t, units)} it freezes on contact` };
+  if (typeof code === 'number' && (FREEZING_CODES.has(code) || (RAIN_CODES.has(code) && num(t) && t <= 32))) {
+    return { label: 'Icy', effect: null, detail: num(t) ? `At ${deg(t, units)} it freezes on contact` : 'Freezes on contact' };
   }
   // Heads-up for incoming precip while the sky still looks benign (codes 0-3) and
   // it isn't already falling. Wording escalates as it closes in (on the way →
