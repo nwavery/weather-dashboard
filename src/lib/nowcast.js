@@ -42,8 +42,8 @@ const WEAK_DBZ = 5; // what a translucent pixel is counted as: an echo, too fain
 // numbers 85% of its calls were followed by rain at the station within 90
 // minutes, and 73% within 20 minutes of the time it gave. At 20 dBZ only 43-69%
 // were: faint echo is often virga, or not rain at all. It called ahead of 37%
-// of the times rain began, typically by 39 minutes; the rest was mostly rain
-// too light to pass the threshold or rain that formed overhead.
+// of the times rain began, typically by 39 minutes. Lower thresholds did not
+// catch more of them, they only added false calls.
 export const NOWCAST = {
   minDbz: 30, // an arriving echo counts from here; fainter ones too often dry up before the ground
   minPixels: 13, // of the 25 pixels (about 5 km square) that will be over the point
