@@ -33,6 +33,10 @@ Browser (React SPA)
 - **Air quality:** US AQI (with category), PM2.5, ground-level ozone.
 - **Pollen:** tree / grass / weed levels (Google Universal Pollen Index 0–5).
 - Editable locations (✏️ → geocoded via Open-Meteo) and current-location detection.
+- **Radar nowcast:** the headline's rain heads-up ("Rain incoming") also reads
+  live radar. It tracks how the echoes moved over the last 20 minutes and says
+  when rain that is on radar now will reach the card, up to an hour out, often
+  before the forecast model has it. Hover the headline for where it is.
 - Weather-driven animations (rain / snow / clouds), temperature-tinted cards.
 - Auto-refresh every 5 minutes; responsive on desktop and mobile.
 - `?view=card` shows the first card alone, filling its frame, for embedding in
@@ -52,7 +56,8 @@ src/
   components/            WeatherCard, Hourly/Daily forecasts, Metrics, AirQuality, …
   hooks/                 useClock, useLocationWeather, useLocations
   lib/                   openMeteo.js (keyless clients), pollen.js (calls /api), format.js,
-                         conditions.js (forecast + station + radar -> what the card shows)
+                         conditions.js (forecast + station + radar -> what the card shows),
+                         nowcast.js (two radar frames -> when the rain arrives)
   data/weatherCodes.js
 server/
   index.js              Express: serves dist/ + /api/pollen + /healthz

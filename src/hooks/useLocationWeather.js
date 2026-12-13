@@ -3,7 +3,7 @@ import { fetchWeather, fetchAirQuality, fetchHistoricalAverage } from '../lib/op
 import { fetchPollen } from '../lib/pollen.js';
 import { fetchAlerts } from '../lib/alerts.js';
 import { fetchObservation } from '../lib/observation.js';
-import { fetchRadar } from '../lib/radar.js';
+import { fetchRadar, fetchNowcast } from '../lib/radar.js';
 import { isDemo, demoStateFor } from '../lib/demoData.js';
 import { isFictional, fictionalStateFor } from '../lib/fictionalCities.js';
 
@@ -41,6 +41,7 @@ const INITIAL = {
   alerts: [],
   observation: null,
   radar: null,
+  nowcast: null,
   updatedAt: null
 };
 
@@ -105,14 +106,15 @@ export function useLocationWeather(location) {
       if (inFlight) return; // a visibility kick can race the timer — never overlap
       inFlight = true;
       const loc = { latitude: lat, longitude: lng, timeZone: tz };
-      const [w, a, p, h, al, obs, rd] = await Promise.allSettled([
+      const [w, a, p, h, al, obs, rd, nc] = await Promise.allSettled([
         withTimeout(fetchWeather(loc)),
         withTimeout(fetchAirQuality(loc)),
         withTimeout(fetchPollen(loc)),
         withTimeout(fetchHistoricalAverage(loc)),
         withTimeout(fetchAlerts(loc)),
         withTimeout(fetchObservation(loc)),
-        withTimeout(fetchRadar(loc))
+        withTimeout(fetchRadar(loc)),
+        withTimeout(fetchNowcast(loc))
       ]);
       inFlight = false;
       if (!active) return; // location changed mid-flight — drop the stale result
@@ -139,6 +141,8 @@ export function useLocationWeather(location) {
         alerts: al.status === 'fulfilled' ? al.value : prev.alerts,
         observation: obs.status === 'fulfilled' ? obs.value : prev.observation,
         radar: rd.status === 'fulfilled' ? rd.value : prev.radar,
+        // Not kept on failure: an old nowcast only gets more wrong.
+        nowcast: nc.status === 'fulfilled' ? nc.value : null,
         updatedAt: weatherOk ? new Date() : prev.updatedAt
       }));
 
