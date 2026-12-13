@@ -133,7 +133,9 @@ test('a slot takes the odds of the hour that contains it, not the hour before', 
     }
     return { minutely: minutelyS, hourly: hourlyS };
   };
-  assert.equal(flavor(series(2, 60))?.label, 'Quite dry'); // its own hour says 2%
+  // Its own hour says 2%, so the trace is no heads-up; the 60% hour next to it
+  // earns only the soft one.
+  assert.equal(flavor(series(2, 60))?.label, 'Rain possible');
   assert.match(flavor(series(60, 2))?.label, /^Rain (imminent|incoming)$/); // its own hour says 60%
 });
 
@@ -143,4 +145,127 @@ test('higher-priority flavors outrank the heads-up', () => {
     flavor({ current: { ...benign, temperature_2m: 100, relative_humidity_2m: 65 }, minutely: minutely(99999) }).label,
     'Scorching'
   );
+});
+
+// ── Winter: the comfort word reads the season ─────────────────────────────
+const winter = (cur, opts = {}) =>
+  headlineFlavor({ current: { ...benign, ...cur }, air: { us_aqi: 25 }, hourly: {}, timeZone: TZ, effCode: cur.weather_code ?? 1, ...opts });
+
+test('cold air takes its comfort word from humidity, not dew point', () => {
+  // An ordinary winter morning has a dew point in the 20s: not "Bone-dry".
+  assert.equal(winter({ temperature_2m: 28, relative_humidity_2m: 78, dew_point_2m: 22 }).label, 'Crisp');
+  assert.equal(winter({ temperature_2m: 45, relative_humidity_2m: 30, dew_point_2m: 15 }).label, 'Quite dry');
+  assert.equal(winter({ temperature_2m: 40, relative_humidity_2m: 18, dew_point_2m: 0 }).label, 'Bone-dry');
+  assert.match(winter({ temperature_2m: 28, relative_humidity_2m: 78, dew_point_2m: 22 }).detail, /^Humidity 78% at 28°/);
+  // Warm air keeps the dew-point scale, dry end included.
+  assert.equal(winter({ temperature_2m: 58, relative_humidity_2m: 16, dew_point_2m: 12 }).label, 'Bone-dry');
+});
+
+test('cold drizzle or snow is Raw, never dry (Dec 13, Rohan)', () => {
+  assert.equal(winter({ temperature_2m: 38.3, relative_humidity_2m: 85, dew_point_2m: 34.1, weather_code: 51, precipitation: 0.1 }).label, 'Raw');
+  assert.equal(winter({ temperature_2m: 30, relative_humidity_2m: 92, dew_point_2m: 28, weather_code: 73, precipitation: 0.4 }).label, 'Raw');
+});
+
+test('no dry word while it is precipitating, in any season', () => {
+  assert.equal(winter({ weather_code: 61, precipitation: 1 }), null); // 70° with a 48° dew point
+  assert.equal(winter({ temperature_2m: 40, relative_humidity_2m: 35, dew_point_2m: 14, weather_code: 71, precipitation: 0 }), null);
+});
+
+test('40-69% odds earn a soft heads-up, snow at freezing (Dec 13, Rohan)', () => {
+  assert.equal(winter({ temperature_2m: 33, relative_humidity_2m: 69, dew_point_2m: 24 }, { hourly: hourly(57) }).label, 'Snow possible');
+  const f = winter({}, { hourly: hourly(45) });
+  assert.equal(f.label, 'Rain possible');
+  assert.equal(f.detail, '45% chance within 3 h');
+  assert.equal(winter({}, { hourly: hourly(39) }).label, 'Quite dry');
+  assert.equal(winter({}, { hourly: hourly(70) }).label, 'Rain on the way');
+});
+
+test('the event is named after most of it: rain changing to snow is snow', () => {
+  const m = minutely(30, 61, 0.6);
+  for (const k of [3, 4, 5, 6]) {
+    m.weather_code[k] = 73;
+    m.precipitation[k] = 0.8;
+  }
+  assert.equal(flavor({ minutely: m })?.label, 'Snow incoming');
+  // One snow slot amid more rain stays rain.
+  const r = minutely(30, 61, 1);
+  r.weather_code[3] = 71;
+  r.weather_code[4] = 61;
+  r.precipitation[4] = 1;
+  assert.equal(flavor({ minutely: r })?.label, 'Rain incoming');
+});
+
+// ── The most notable thing right now ──────────────────────────────────────
+// Whole-hour series from an hour ago, with temperatures and cloud cover.
+function hours(temps, clouds) {
+  const h0 = base();
+  h0.setMinutes(0, 0, 0);
+  return {
+    time: temps.map((_, k) => naive(new Date(h0.getTime() + (k - 1) * 3600000))),
+    temperature_2m: temps,
+    cloud_cover: clouds ?? temps.map(() => 50),
+    precipitation_probability: temps.map(() => 0)
+  };
+}
+const now = (cur, h, opts = {}) => winter(cur, { hourly: h, ...opts });
+
+test('a big drop in the next few hours is "Turning colder", with when and how far', () => {
+  const f = now({ temperature_2m: 62, relative_humidity_2m: 50, dew_point_2m: 43 }, hours([63, 62, 55, 48, 44, 42]));
+  assert.equal(f.label, 'Turning colder');
+  assert.match(f.detail, /^Down 18° to 44° by \d{1,2} (AM|PM)$/);
+  // Ordinary evening cooling is not a swing.
+  assert.equal(now({}, hours([72, 70, 66, 62, 59, 57])).label, 'Quite dry');
+  // A rise has to beat ordinary morning warming.
+  assert.equal(now({ temperature_2m: 40, relative_humidity_2m: 60, dew_point_2m: 27 }, hours([38, 40, 48, 55, 58, 59])).label, 'Crisp');
+  assert.equal(now({ temperature_2m: 40, relative_humidity_2m: 60, dew_point_2m: 27 }, hours([38, 40, 50, 58, 62, 63])).label, 'Warming fast');
+});
+
+test('cold wind is "Biting wind", and it outranks plain Windy', () => {
+  const f = now({ temperature_2m: 30, relative_humidity_2m: 60, dew_point_2m: 18, wind_speed_10m: 22, wind_gusts_10m: 28 }, hours([30, 30, 30, 31, 31, 31]));
+  assert.equal(f.label, 'Biting wind');
+  assert.match(f.detail, /^Feels like \d+°, \d+° colder than the air$/);
+  // Warm wind is just Windy, with its leaves.
+  const w = now({ wind_speed_10m: 24, wind_gusts_10m: 30 }, hours([70, 70, 70, 70, 70, 70]));
+  assert.deepEqual([w.label, w.effect], ['Windy', 'leaves']);
+});
+
+test('rain or drizzle at freezing is Icy, ahead of any comfort word', () => {
+  assert.equal(now({ temperature_2m: 31, relative_humidity_2m: 95, dew_point_2m: 30, weather_code: 56, precipitation: 0.1 }, hours([31, 31, 31, 31, 31, 31])).label, 'Icy');
+  assert.equal(now({ temperature_2m: 32, relative_humidity_2m: 95, dew_point_2m: 31, weather_code: 61, precipitation: 0.5 }, hours([32, 32, 32, 32, 32, 32])).label, 'Icy');
+  // Snow at freezing is just snow.
+  assert.notEqual(now({ temperature_2m: 30, relative_humidity_2m: 92, dew_point_2m: 28, weather_code: 73, precipitation: 0.4 }, hours([30, 30, 30, 30, 30, 30])).label, 'Icy');
+});
+
+test('saturated, calm air under a clear sky is "Fog possible"', () => {
+  const cur = { temperature_2m: 34, relative_humidity_2m: 96, dew_point_2m: 33, wind_speed_10m: 2, wind_gusts_10m: 4, weather_code: 0 };
+  assert.equal(now(cur, hours([35, 34, 33, 33, 32, 32])).label, 'Fog possible');
+  assert.notEqual(now({ ...cur, wind_speed_10m: 12, wind_gusts_10m: 18 }, hours([35, 34, 33, 33, 32, 32])).label, 'Fog possible');
+});
+
+test('a sky about to change says so', () => {
+  const flat = [40, 40, 41, 41, 41, 40];
+  const cold = { temperature_2m: 40, relative_humidity_2m: 60, dew_point_2m: 27 };
+  assert.equal(now({ ...cold, cloud_cover: 100 }, hours(flat, [100, 100, 70, 15, 10, 5])).label, 'Clearing soon');
+  assert.equal(now({ ...cold, cloud_cover: 5 }, hours(flat, [5, 5, 30, 90, 95, 100])).label, 'Clouding over');
+  assert.equal(now({ ...cold, cloud_cover: 100 }, hours(flat, [100, 100, 95, 90, 90, 90])).label, 'Crisp');
+});
+
+test('strong sun speaks when nothing stronger does', () => {
+  assert.equal(now({ uv_index: 9 }, hours([70, 70, 70, 70, 70, 70])).label, 'Strong sun');
+  assert.equal(now({ uv_index: 6 }, hours([70, 70, 70, 70, 70, 70])).label, 'Quite dry');
+});
+
+test('the strongest signal wins, and precip signals beat all of them', () => {
+  // A 24° drop (1.6x its threshold) beats UV 9 (1.1x).
+  assert.equal(now({ uv_index: 9 }, hours([71, 70, 60, 52, 46, 44])).label, 'Turning colder');
+  // But a 45% chance of rain beats the drop.
+  const h = hours([71, 70, 60, 52, 46, 44]);
+  h.precipitation_probability = h.time.map(() => 45);
+  assert.equal(now({ uv_index: 9 }, h).label, 'Rain possible');
+});
+
+test('details follow the card\'s units', () => {
+  const f = now({ temperature_2m: 62, relative_humidity_2m: 50, dew_point_2m: 43 }, hours([63, 62, 55, 48, 44, 42]), { units: 'metric' });
+  assert.match(f.detail, /^Down 10° to 7° by \d{2}:00$/);
+  assert.match(winter({}, { units: 'metric' }).detail, /^Dew point 9°/);
 });

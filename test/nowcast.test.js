@@ -316,7 +316,7 @@ test('a nowcast with nothing arriving leaves the headline as it was', () => {
 
 test('radar does not announce rain that is already showing', () => {
   const f = headlineFlavor({ current: { ...benign, weather_code: 61, precipitation: 1 }, air: null, hourly: {}, timeZone: TZ, effCode: 61, nowMs: NOW, nowcast: arriving() });
-  assert.equal(f.label, 'Quite dry');
+  assert.equal(f, null); // and no "dry" word while it rains
 });
 
 test('the radar heads-up takes the snow and storm words, and the card\'s units', () => {
