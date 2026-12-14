@@ -138,10 +138,9 @@ export function WeatherCard({ location, now, status, onRename, onLocate, rotatin
   // at auroral latitudes (|lat| >= 55°).
   const aurora = clearDarkSky && (fic ? !!fic.aurora : Math.abs(location.latitude ?? 0) >= 55);
   // Real-city headline flavor: one modifier by severity (Smoky haze > Blowing
-  // dust > Storm brewing > Scorching/Frigid > Windy > dew-point comfort scale),
-  // with an optional ambient effect — suppressed during precip animations,
-  // which own the scene. The dew scale spans Bone-dry → Miserable, so a comfort
-  // word is always on deck when nothing more urgent claims the headline.
+  // dust > Icy > precip heads-up > Scorching/Frigid > the most notable thing
+  // right now > season-aware comfort word), with an optional ambient effect —
+  // suppressed during precip animations, which own the scene. See lib/headline.js.
   const flavor = fic
     ? null
     : headlineFlavor({
