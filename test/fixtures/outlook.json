@@ -1,0 +1,383 @@
+{
+ "storm": [
+  {
+   "layerId": 9,
+   "layerName": "Day 2 Categorical Outlook",
+   "displayFieldName": "valid",
+   "value": "202612221200",
+   "attributes": {
+    "Object Id": "3",
+    "dn value": "4",
+    "valid": "202612221200",
+    "expire": "202612231200",
+    "GIS Source": "day2otlk_20261221_1730_cat",
+    "GIS File Date": "12/21/2026 5:30:22 PM",
+    "GIS Ingest Date": "12/21/2026 5:30:37 PM",
+    "issue": "202612211725",
+    "label": "SLGT",
+    "label2": "Slight Risk"
+   }
+  },
+  {
+   "layerId": 11,
+   "layerName": "Day 2 Probabilistic Tornado Outlook",
+   "displayFieldName": "valid",
+   "value": "202612221200",
+   "attributes": {
+    "Object Id": "1",
+    "dn value": "2",
+    "valid": "202612221200",
+    "expire": "202612231200",
+    "GIS Source": "day2otlk_20261221_1730_torn",
+    "GIS File Date": "12/21/2026 5:30:22 PM",
+    "GIS Ingest Date": "12/21/2026 5:30:27 PM",
+    "issue": "202612211725",
+    "label": "0.02",
+    "label2": "2% Tornado Risk"
+   }
+  },
+  {
+   "layerId": 13,
+   "layerName": "Day 2 Probabilistic Hail Outlook",
+   "displayFieldName": "valid",
+   "value": "202612221200",
+   "attributes": {
+    "Object Id": "2",
+    "dn value": "15",
+    "valid": "202612221200",
+    "expire": "202612231200",
+    "GIS Source": "day2otlk_20261221_1730_hail",
+    "GIS File Date": "12/21/2026 5:30:22 PM",
+    "GIS Ingest Date": "12/21/2026 5:30:46 PM",
+    "issue": "202612211725",
+    "label": "0.15",
+    "label2": "15% Hail Risk"
+   }
+  },
+  {
+   "layerId": 15,
+   "layerName": "Day 2 Probabilistic Wind Outlook",
+   "displayFieldName": "valid",
+   "value": "202612221200",
+   "attributes": {
+    "Object Id": "2",
+    "dn value": "15",
+    "valid": "202612221200",
+    "expire": "202612231200",
+    "GIS Source": "day2otlk_20261221_1730_wind",
+    "GIS File Date": "12/21/2026 5:30:22 PM",
+    "GIS Ingest Date": "12/21/2026 5:30:34 PM",
+    "issue": "202612211725",
+    "label": "0.15",
+    "label2": "15% Wind Risk"
+   }
+  }
+ ],
+ "fire1": [
+  {
+   "layerId": 1,
+   "layerName": "Day 1 Outlook",
+   "displayFieldName": "Valid Date Time",
+   "value": "202612211700",
+   "attributes": {
+    "Outlook": "8",
+    "Valid Date Time": "202612211700",
+    "Expiration Date": "202612221200",
+    "GIS FIle Date": "12/21/2026 4:15:22 PM",
+    "GIS Ingest Date": "12/21/2026 4:15:31 PM",
+    "GIS Source": "firewx_day1_20261221_1700",
+    "FID": "2"
+   }
+  }
+ ],
+ "fire3": [
+  {
+   "layerId": 8,
+   "layerName": "Day 3 Winds and Low Humidity",
+   "displayFieldName": "DN",
+   "value": "40",
+   "attributes": {
+    "objectid": "1",
+    "DN": "40",
+    "VALID": "202612231200",
+    "EXPIRE": "202612241200",
+    "ISSUE": "202612212150",
+    "LABEL": "0.40",
+    "LABEL2": "40% Wind/RH Risk",
+    "idp_source": "day3fw_windrhprob",
+    "idp_filedate": "12/21/2026 10:15:19 PM",
+    "idp_ingestdate": "12/21/2026 10:15:28 PM"
+   }
+  }
+ ],
+ "flood": [
+  {
+   "layerId": 3,
+   "layerName": "Excessive Rainfall Day 4",
+   "displayFieldName": "Precipitation Forecast Produc",
+   "value": "Day 4 Excessive Rainfall Potential Forecast",
+   "attributes": {
+    "objectid": "2",
+    "Precipitation Forecast Produc": "Day 4 Excessive Rainfall Potential Forecast",
+    "Valid Time": "12Z 12/24/26 - 12Z 12/25/26",
+    "Excessive Rain Outlook": "Slight (At Least 15%)",
+    "Designated Name": "2",
+    "Issue Time": "2026-12-21 20:23:00",
+    "Start Time": "2026-12-24 12:00:00",
+    "End Time": "2026-12-25 12:00:00",
+    "snippet": "12Z 12/24/26 - 12Z 12/25/26",
+    "GIS Ingest Date": "12/21/2026 8:42:38 PM",
+    "GIS File Date": "12/21/2026 8:42:30 PM",
+    "GIS Source": "d42121"
+   }
+  }
+ ],
+ "winter": [
+  {
+   "layerId": 1,
+   "layerName": "Overall_Impact_Day_1",
+   "displayFieldName": "Product",
+   "value": "WINTER STORM SEVERITY INDEX",
+   "attributes": {
+    "FID": "130",
+    "Product": "WINTER STORM SEVERITY INDEX",
+    "Valid Time": "Day 1",
+    "Component": "WSSI_OVERALL",
+    "Impact": "MINOR",
+    "Issue Time": "22Z 2026/12/21",
+    "Start Time": "18Z 2026/12/21",
+    "Source": "WSSI_OVERALL_Day_1",
+    "GIS File Date": "12/21/2026 10:33:14 PM",
+    "GIS Ingest Date": "12/21/2026 10:36:07 PM"
+   }
+  },
+  {
+   "layerId": 2,
+   "layerName": "Overall_Impact_Day_2",
+   "displayFieldName": "Product",
+   "value": "WINTER STORM SEVERITY INDEX",
+   "attributes": {
+    "FID": "660",
+    "Product": "WINTER STORM SEVERITY INDEX",
+    "Valid Time": "Day 2",
+    "Component": "WSSI_OVERALL",
+    "Impact": "WINTER WEATHER AREA",
+    "Issue Time": "20Z 2026/12/21",
+    "Start Time": "18Z 2026/12/22",
+    "End Time": "18Z 2026/12/23",
+    "Source": "WSSI_OVERALL_Day_2",
+    "GIS File Date": "12/21/2026 10:33:14 PM",
+    "GIS Ingest Date": "12/21/2026 10:36:12 PM"
+   }
+  },
+  {
+   "layerId": 3,
+   "layerName": "Overall_Impact_Day_3",
+   "displayFieldName": "Product",
+   "value": "WINTER STORM SEVERITY INDEX",
+   "attributes": {
+    "FID": "704",
+    "Product": "WINTER STORM SEVERITY INDEX",
+    "Valid Time": "Day 3",
+    "Component": "WSSI_OVERALL",
+    "Impact": "MINOR",
+    "Issue Time": "20Z 2026/12/21",
+    "Start Time": "18Z 2026/12/23",
+    "End Time": "18Z 2026/12/24",
+    "Source": "WSSI_OVERALL_Day_3",
+    "GIS File Date": "12/21/2026 10:33:14 PM",
+    "GIS Ingest Date": "12/21/2026 10:36:19 PM"
+   }
+  },
+  {
+   "layerId": 4,
+   "layerName": "Overall_Impact_Days_1-3",
+   "displayFieldName": "Product",
+   "value": "WINTER STORM SEVERITY INDEX",
+   "attributes": {
+    "FID": "1092",
+    "Product": "WINTER STORM SEVERITY INDEX",
+    "Valid Time": "Days 1_3",
+    "Component": "WSSI_OVERALL",
+    "Impact": "MODERATE",
+    "Issue Time": "22Z 2026/12/21",
+    "Start Time": "18Z 2026/12/21",
+    "End Time": "18Z 2026/12/24",
+    "Source": "WSSI_OVERALL_Days_1_3",
+    "GIS File Date": "12/21/2026 10:33:14 PM",
+    "GIS Ingest Date": "12/21/2026 10:36:24 PM"
+   }
+  },
+  {
+   "layerId": 6,
+   "layerName": "Snow_Amount_Day_1",
+   "displayFieldName": "Product",
+   "value": "WINTER STORM SEVERITY INDEX",
+   "attributes": {
+    "FID": "853",
+    "Product": "WINTER STORM SEVERITY INDEX",
+    "Valid Time": "Day 1",
+    "Component": "SNOW_AMOUNT",
+    "Impact": "WINTER WEATHER AREA",
+    "Issue Time": "20Z 2026/12/21",
+    "Start Time": "18Z 2026/12/21",
+    "End Time": "18Z 2026/12/22",
+    "Source": "SNOW_AMOUNT_Day_1",
+    "GIS File Date": "12/21/2026 10:33:12 PM",
+    "GIS Ingest Date": "12/21/2026 10:35:46 PM"
+   }
+  },
+  {
+   "layerId": 7,
+   "layerName": "Snow_Amount_Day_2",
+   "displayFieldName": "Product",
+   "value": "WINTER STORM SEVERITY INDEX",
+   "attributes": {
+    "FID": "359",
+    "Product": "WINTER STORM SEVERITY INDEX",
+    "Valid Time": "Day 2",
+    "Component": "SNOW_AMOUNT",
+    "Impact": "WINTER WEATHER AREA",
+    "Issue Time": "20Z 2026/12/21",
+    "Start Time": "18Z 2026/12/22",
+    "End Time": "18Z 2026/12/23",
+    "Source": "SNOW_AMOUNT_Day_2",
+    "GIS File Date": "12/21/2026 10:33:12 PM",
+    "GIS Ingest Date": "12/21/2026 10:35:44 PM"
+   }
+  },
+  {
+   "layerId": 8,
+   "layerName": "Snow_Amount_Day_3",
+   "displayFieldName": "Product",
+   "value": "WINTER STORM SEVERITY INDEX",
+   "attributes": {
+    "FID": "461",
+    "Product": "WINTER STORM SEVERITY INDEX",
+    "Valid Time": "Day 3",
+    "Component": "SNOW_AMOUNT",
+    "Impact": "WINTER WEATHER AREA",
+    "Issue Time": "20Z 2026/12/21",
+    "Start Time": "18Z 2026/12/23",
+    "End Time": "18Z 2026/12/24",
+    "Source": "SNOW_AMOUNT_Day_3",
+    "GIS File Date": "12/21/2026 10:33:12 PM",
+    "GIS Ingest Date": "12/21/2026 10:35:48 PM"
+   }
+  },
+  {
+   "layerId": 9,
+   "layerName": "Snow_Amount_Days_1-3",
+   "displayFieldName": "Product",
+   "value": "WINTER STORM SEVERITY INDEX",
+   "attributes": {
+    "FID": "1328",
+    "Product": "WINTER STORM SEVERITY INDEX",
+    "Valid Time": "Days 1_3",
+    "Component": "SNOW_AMOUNT",
+    "Impact": "WINTER WEATHER AREA",
+    "Issue Time": "20Z 2026/12/21",
+    "Start Time": "18Z 2026/12/21",
+    "End Time": "18Z 2026/12/24",
+    "Source": "SNOW_AMOUNT_Days_1_3",
+    "GIS File Date": "12/21/2026 10:33:13 PM",
+    "GIS Ingest Date": "12/21/2026 10:35:56 PM"
+   }
+  },
+  {
+   "layerId": 13,
+   "layerName": "Snow_Load_Day_3",
+   "displayFieldName": "Product",
+   "value": "WINTER STORM SEVERITY INDEX",
+   "attributes": {
+    "FID": "240",
+    "Product": "WINTER STORM SEVERITY INDEX",
+    "Valid Time": "Day 3",
+    "Component": "SNOW_LOAD",
+    "Impact": "WINTER WEATHER AREA",
+    "Issue Time": "20Z 2026/12/21",
+    "Start Time": "18Z 2026/12/23",
+    "End Time": "18Z 2026/12/24",
+    "Source": "SNOW_LOAD_Day_3",
+    "GIS File Date": "12/21/2026 10:33:13 PM",
+    "GIS Ingest Date": "12/21/2026 10:36:05 PM"
+   }
+  },
+  {
+   "layerId": 14,
+   "layerName": "Snow_Load_Days_1-3",
+   "displayFieldName": "Product",
+   "value": "WINTER STORM SEVERITY INDEX",
+   "attributes": {
+    "FID": "349",
+    "Product": "WINTER STORM SEVERITY INDEX",
+    "Valid Time": "Days 1_3",
+    "Component": "SNOW_LOAD",
+    "Impact": "WINTER WEATHER AREA",
+    "Issue Time": "20Z 2026/12/21",
+    "Start Time": "18Z 2026/12/21",
+    "End Time": "18Z 2026/12/24",
+    "Source": "SNOW_LOAD_Days_1_3",
+    "GIS File Date": "12/21/2026 10:33:13 PM",
+    "GIS Ingest Date": "12/21/2026 10:36:09 PM"
+   }
+  },
+  {
+   "layerId": 24,
+   "layerName": "Blowing_Snow_Day_1",
+   "displayFieldName": "Product",
+   "value": "WINTER STORM SEVERITY INDEX",
+   "attributes": {
+    "FID": "141",
+    "Product": "WINTER STORM SEVERITY INDEX",
+    "Valid Time": "Day 1",
+    "Component": "BLOWING_SNOW",
+    "Impact": "MINOR",
+    "Issue Time": "20Z 2026/12/21",
+    "Start Time": "18Z 2026/12/21",
+    "End Time": "18Z 2026/12/22",
+    "Source": "BLOWING_SNOW_Day_1",
+    "GIS File Date": "12/21/2026 10:33:10 PM",
+    "GIS Ingest Date": "12/21/2026 10:35:14 PM"
+   }
+  },
+  {
+   "layerId": 26,
+   "layerName": "Blowing_Snow_Day_3",
+   "displayFieldName": "Product",
+   "value": "WINTER STORM SEVERITY INDEX",
+   "attributes": {
+    "FID": "936",
+    "Product": "WINTER STORM SEVERITY INDEX",
+    "Valid Time": "Day 3",
+    "Component": "BLOWING_SNOW",
+    "Impact": "MINOR",
+    "Issue Time": "20Z 2026/12/21",
+    "Start Time": "18Z 2026/12/23",
+    "End Time": "18Z 2026/12/24",
+    "Source": "BLOWING_SNOW_Day_3",
+    "GIS File Date": "12/21/2026 10:33:10 PM",
+    "GIS Ingest Date": "12/21/2026 10:35:29 PM"
+   }
+  },
+  {
+   "layerId": 27,
+   "layerName": "Blowing_Snow_Days_1-3",
+   "displayFieldName": "Product",
+   "value": "WINTER STORM SEVERITY INDEX",
+   "attributes": {
+    "FID": "1049",
+    "Product": "WINTER STORM SEVERITY INDEX",
+    "Valid Time": "Days 1_3",
+    "Component": "BLOWING_SNOW",
+    "Impact": "MINOR",
+    "Issue Time": "20Z 2026/12/21",
+    "Start Time": "18Z 2026/12/21",
+    "End Time": "18Z 2026/12/24",
+    "Source": "BLOWING_SNOW_Days_1_3",
+    "GIS File Date": "12/21/2026 10:33:11 PM",
+    "GIS Ingest Date": "12/21/2026 10:35:28 PM"
+   }
+  }
+ ]
+}

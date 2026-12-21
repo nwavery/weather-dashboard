@@ -341,7 +341,13 @@ export function WeatherCard({ location, now, status, onRename, onLocate, rotatin
                   </div>
                 ) : null}
               </div>
-              <DailyForecast daily={wx.weather?.daily} timeZone={location.timeZone} units={units} />
+              <DailyForecast
+                daily={wx.weather?.daily}
+                timeZone={location.timeZone}
+                units={units}
+                outlook={fic ? null : wx.outlook}
+                nowMs={nowMs}
+              />
             </div>
 
             <Metrics current={current} labels={fic?.metrics} units={units} embed={embed} />

@@ -10,6 +10,7 @@ container on **Google Cloud Run**.
 ```
 Browser (React SPA)
   ├─ weather / air quality / geocoding / history ──▶ Open-Meteo   (keyless, called directly)
+  ├─ hazard outlooks, days ahead ──▶ NOAA map services            (keyless, called directly)
   └─ /api/pollen ──▶ Cloud Run (Express) ──▶ Google Pollen API    (key from Secret Manager)
 ```
 
@@ -37,6 +38,11 @@ Browser (React SPA)
   live radar. It tracks how the echoes moved over the last 20 minutes and says
   when rain that is on radar now will reach the card, up to an hour out, often
   before the forecast model has it. Hover the headline for where it is.
+- **Danger days:** a day in the 5-day row turns yellow, orange or red when NOAA's
+  national centers have an official severe storm, fire weather, flash flood or
+  winter storm risk for that spot, with a line saying what it is. These come out
+  days before any alert does. Lower 48 states only; the lowest level (Marginal
+  storm risk and its equivalents) is left out.
 - Weather-driven animations (rain / snow / clouds), temperature-tinted cards.
 - Auto-refresh every 5 minutes; responsive on desktop and mobile.
 - `?view=card` shows the first card alone, filling its frame, for embedding in
@@ -57,7 +63,8 @@ src/
   hooks/                 useClock, useLocationWeather, useLocations
   lib/                   openMeteo.js (keyless clients), pollen.js (calls /api), format.js,
                          conditions.js (forecast + station + radar -> what the card shows),
-                         nowcast.js (two radar frames -> when the rain arrives)
+                         nowcast.js (two radar frames -> when the rain arrives),
+                         outlook.js (NOAA hazard outlooks -> which days to mark)
   data/weatherCodes.js
 server/
   index.js              Express: serves dist/ + /api/pollen + /healthz

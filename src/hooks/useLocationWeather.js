@@ -4,6 +4,7 @@ import { fetchPollen } from '../lib/pollen.js';
 import { fetchAlerts } from '../lib/alerts.js';
 import { fetchObservation } from '../lib/observation.js';
 import { fetchRadar, fetchNowcast } from '../lib/radar.js';
+import { fetchOutlook, mergeOutlook } from '../lib/outlook.js';
 import { isDemo, demoStateFor } from '../lib/demoData.js';
 import { isFictional, fictionalStateFor } from '../lib/fictionalCities.js';
 
@@ -42,6 +43,7 @@ const INITIAL = {
   observation: null,
   radar: null,
   nowcast: null,
+  outlook: null,
   updatedAt: null
 };
 
@@ -106,7 +108,7 @@ export function useLocationWeather(location) {
       if (inFlight) return; // a visibility kick can race the timer — never overlap
       inFlight = true;
       const loc = { latitude: lat, longitude: lng, timeZone: tz };
-      const [w, a, p, h, al, obs, rd, nc] = await Promise.allSettled([
+      const [w, a, p, h, al, obs, rd, nc, ol] = await Promise.allSettled([
         withTimeout(fetchWeather(loc)),
         withTimeout(fetchAirQuality(loc)),
         withTimeout(fetchPollen(loc)),
@@ -114,7 +116,8 @@ export function useLocationWeather(location) {
         withTimeout(fetchAlerts(loc)),
         withTimeout(fetchObservation(loc)),
         withTimeout(fetchRadar(loc)),
-        withTimeout(fetchNowcast(loc))
+        withTimeout(fetchNowcast(loc)),
+        withTimeout(fetchOutlook(loc))
       ]);
       inFlight = false;
       if (!active) return; // location changed mid-flight — drop the stale result
@@ -143,6 +146,7 @@ export function useLocationWeather(location) {
         radar: rd.status === 'fulfilled' ? rd.value : prev.radar,
         // Not kept on failure: an old nowcast only gets more wrong.
         nowcast: nc.status === 'fulfilled' ? nc.value : null,
+        outlook: mergeOutlook(prev.outlook, ol.status === 'fulfilled' ? ol.value : null, loc),
         updatedAt: weatherOk ? new Date() : prev.updatedAt
       }));
 
